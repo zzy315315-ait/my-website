@@ -315,11 +315,47 @@
             return isLocalEnv() ? config.local : config.online;
         }
 
-        // 返回主站（直接跳转到登录页，防止直达用户以访客身份进入）
+        // 主站 xauth 跨域密钥（与四个主站仓库 xauth.js 一致），用于回主站时生成可被解密的 auth 参数
+        var XAUTH_KEY = 'cxjw2020class7star_crossdomain';
+        function xauthEncrypt(data) {
+            try {
+                var json = JSON.stringify(data);
+                var xor = '';
+                for (var i = 0; i < json.length; i++) {
+                    xor += String.fromCharCode(json.charCodeAt(i) ^ XAUTH_KEY.charCodeAt(i % XAUTH_KEY.length));
+                }
+                return btoa(unescape(encodeURIComponent(xor)));
+            } catch (e) { return ''; }
+        }
+
+        // 返回主站：带主站可识别的身份参数，按角色落到对应主页；访客进访客页
         function goMainSite(e) {
-            e.preventDefault();
-            var loginUrl = isLocalEnv() ? '../主页/login.html' : 'https://cqxjw-class7-2020.pages.dev/login.html';
-            window.location.href = loginUrl;
+            if (e) e.preventDefault();
+            if (isLocalEnv()) {
+                window.location.href = '../主页/login.html';
+                return false;
+            }
+            var HOME = 'https://cqxjw-class7-2020-2.pages.dev/';
+            var user = GameAuth.getCurrentUser();
+            if (user && !user.is_guest && user.uid) {
+                var isAdmin = user.role === 'admin' || user.role === 'super_admin';
+                var target = HOME + (isAdmin ? 'admin-main.html' : 'a3x7k2m9p4q8r3t6w1y5u0i2o4.html');
+                var payload = {
+                    is_guest: false,
+                    uid: user.uid || '',
+                    name: user.name || '',
+                    student_id: user.student_id || '',
+                    email: user.email || '',
+                    role: user.role || 'student',
+                    token: user.token || '',
+                    exp: user.exp || 0,
+                    timestamp: Date.now()
+                };
+                target += (target.indexOf('?') >= 0 ? '&' : '?') + 'auth=' + encodeURIComponent(xauthEncrypt(payload));
+                window.location.href = target;
+            } else {
+                window.location.href = HOME + 'visitor.html?guest=1';
+            }
             return false;
         }
 
